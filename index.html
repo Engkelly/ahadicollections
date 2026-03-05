@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AHADI KIDS | Live Shop</title>
+    <style>
+        :root { --primary: #1a1a1a; --accent: #d4af37; --success: #27ae60; }
+        * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        body { margin: 0; background: #fdfdfd; padding-bottom: 60px; }
+        
+        header { 
+            padding: 15px 5%; background: #fff; display: flex; 
+            justify-content: space-between; align-items: center; 
+            border-bottom: 1px solid #eee; position: sticky; top: 0; z-index: 100;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.02);
+        }
+        
+        .logo { font-weight: 900; cursor: pointer; display: flex; align-items: center; font-size: 1.1rem; }
+        .logo-circle { 
+            background: #000; color: #d4af37; width: 35px; height: 35px; 
+            border-radius: 50%; display: flex; align-items: center; 
+            justify-content: center; margin-right: 10px; border: 2px solid #d4af37; 
+        }
+
+        .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 15px; padding: 20px 5%; }
+        
+        .card { 
+            background: white; border-radius: 12px; overflow: hidden; 
+            box-shadow: 0 4px 12px rgba(0,0,0,0.05); text-align: center; 
+            padding-bottom: 15px; border: 1px solid #f0f0f0; transition: 0.3s;
+        }
+        .card:hover { transform: translateY(-5px); }
+        .card img { width: 100%; height: 260px; object-fit: cover; }
+        
+        .price { font-size: 1.2rem; font-weight: 800; margin: 12px 0; color: #1a1a1a; }
+        .btn-wa { 
+            background: var(--success); color: white; border: none; 
+            padding: 12px; border-radius: 8px; font-weight: bold; 
+            cursor: pointer; text-decoration: none; display: inline-block; 
+            width: 90%; font-size: 0.9rem;
+        }
+
+        .admin-zone { 
+            margin: 20px 5%; padding: 20px; background: #fffcf0; 
+            border: 2px dashed #d4af37; border-radius: 12px; display: none; 
+        }
+        
+        input { 
+            width: 100%; padding: 12px; margin-bottom: 12px; 
+            border: 1px solid #ddd; border-radius: 8px; font-size: 1rem;
+        }
+
+        .loader {
+            border: 4px solid #f3f3f3; border-top: 4px solid var(--accent);
+            border-radius: 50%; width: 20px; height: 20px;
+            animation: spin 1s linear infinite; display: inline-block;
+            vertical-align: middle; margin-right: 10px; display: none;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    </style>
+</head>
+<body>
+
+<header>
+    <div class="logo" onclick="toggleAdmin()">
+        <div class="logo-circle">AK</div> AHADI KIDS
+    </div>
+    <div style="text-align: right;">
+        <div style="font-size: 0.8rem; font-weight: bold; color: var(--success);">POCHI LA BIASHARA</div>
+        <div style="font-size: 0.9rem; letter-spacing: 1px;">0746 129 159</div>
+    </div>
+</header>
+
+<div id="admin-box" class="admin-zone">
+    <h3 style="margin-top:0; color: #856404;">Admin: Upload Stock</h3>
+    <input type="number" id="itemPrice" placeholder="Enter Price (Ksh)">
+    <input type="file" id="itemFile" accept="image/*">
+    <button onclick="doUpload()" id="upBtn" style="width:100%; padding:15px; background:var(--primary); color:white; border:none; border-radius:8px; font-weight:bold; cursor:pointer;">
+        <span id="loader" class="loader"></span>
+        <span id="btnText">POST TO SHOP</span>
+    </button>
+</div>
+
+<div id="shop-grid" class="grid"></div>
+
+<script>
+    // Configured for your Cloudinary account
+    const CLOUD_NAME = "dozshpxo8"; 
+    const UPLOAD_PRESET = "ahadi_preset"; 
+
+    // Load items from local storage (Cache)
+    let shopItems = JSON.parse(localStorage.getItem('ahadi_cloud_items')) || [];
+
+    function renderShop() {
+        const grid = document.getElementById('shop-grid');
+        if (shopItems.length === 0) {
+            grid.innerHTML = '<p style="grid-column: 1/-1; text-align:center; padding:40px; color:#999;">No items in shop. Click the logo to add stock.</p>';
+            return;
+        }
+        grid.innerHTML = shopItems.map((item, index) => `
+            <div class="card">
+                <img src="${item.url}">
+                <div class="price">Ksh ${Number(item.price).toLocaleString()}</div>
+                <button class="btn-wa" onclick="order('${item.price}')">ORDER VIA WHATSAPP</button>
+                <button onclick="removeItem(${index})" id="del-${index}" style="display:none; background:none; border:none; color:red; margin-top:10px; cursor:pointer; font-size:0.75rem;">[Delete Item]</button>
+            </div>
+        `).join('');
+        
+        // Show delete buttons if admin is active
+        if(document.getElementById('admin-box').style.display === 'block') {
+            shopItems.forEach((_, i) => document.getElementById(`del-${i}`).style.display = 'inline');
+        }
+    }
+
+    function toggleAdmin() {
+        if (prompt("Enter Admin PIN:") === "2026") {
+            document.getElementById('admin-box').style.display = 'block';
+            renderShop();
+        }
+    }
+
+    async function doUpload() {
+        const price = document.getElementById('itemPrice').value;
+        const file = document.getElementById('itemFile').files[0];
+        if (!price || !file) return alert("Please provide both price and image.");
+
+        const btn = document.getElementById('upBtn');
+        const loader = document.getElementById('loader');
+        const btnText = document.getElementById('btnText');
+
+        btn.disabled = true;
+        loader.style.display = 'inline-block';
+        btnText.innerText = "Uploading...";
+
+        const formData = new FormData();
+        formData.append('file', file);
+        formData.append('upload_preset', UPLOAD_PRESET);
+
+        try {
+            const res = await fetch(`https://api.cloudinary.com/v1_1/${CLOUD_NAME}/image/upload`, {
+                method: 'POST',
+                body: formData
+            });
+            const data = await res.json();
+            
+            if (data.secure_url) {
+                // Save new item to the list
+                shopItems.unshift({ url: data.secure_url, price: price });
+                localStorage.setItem('ahadi_cloud_items', JSON.stringify(shopItems));
+                
+                alert("Product is now live!");
+                location.reload();
+            } else {
+                throw new Error("Upload failed");
+            }
+        } catch (e) {
+            alert("Upload failed! Check if your 'ahadi_preset' is set to Unsigned in Cloudinary.");
+            btn.disabled = false;
+            loader.style.display = 'none';
+            btnText.innerText = "POST TO SHOP";
+        }
+    }
+
+    function order(price) {
+        const msg = `*NEW ORDER - AHADI KIDS*%0A---------------------------%0A*Price:* Ksh ${price}%0A*Pay via Pochi:* 0746 129 159%0A---------------------------%0A_Please confirm if this is available._`;
+        window.open(`https://wa.me/254746129159?text=${msg}`);
+    }
+
+    function removeItem(index) {
+        if(confirm("Permanently remove this item?")) {
+            shopItems.splice(index, 1);
+            localStorage.setItem('ahadi_cloud_items', JSON.stringify(shopItems));
+            renderShop();
+        }
+    }
+
+    renderShop();
+</script>
+</body>
+</html>
